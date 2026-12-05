@@ -3,20 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Vocal Pitch Monitor & Tuner Pro</title>
+  <title>Tunevoice — Monitor de Entonación y Afinador Vocal</title>
+  <meta name="description" content="Tunevoice: Monitor de entonación vocal en tiempo real, afinador de precisión en cents y guía de escalas musicales 100% offline.">
   <meta name="theme-color" content="#0b0e14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Tunevoice">
+
+  <!-- Embedded SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='38' y='38' width='436' height='436' rx='88' fill='%230b0e14'/%3E%3Crect x='102' y='200' width='32' height='112' rx='16' fill='%2322d3ee'/%3E%3Crect x='168' y='148' width='32' height='216' rx='16' fill='%2310b981'/%3E%3Crect x='240' y='112' width='32' height='288' rx='16' fill='%2334d399'/%3E%3Crect x='312' y='158' width='32' height='196' rx='16' fill='%2322d3ee'/%3E%3Crect x='378' y='206' width='32' height='100' rx='16' fill='%2306b6d4'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.json">
+
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
-    body {
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
       font-family: 'Inter', sans-serif;
       background-color: #0b0e14;
       color: #f8fafc;
@@ -29,7 +38,8 @@
     .text-glow {
       text-shadow: 0 0 18px currentColor;
     }
-    /* Custom scrollbar for sleek DAW aesthetic */
+    /* Fallback basic styles if Tailwind CDN hasn't loaded yet on first cold offline boot */
+    .hidden { display: none !important; }
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -46,33 +56,80 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#0b0e14] text-slate-100 antialiased overflow-x-hidden">
+<body class="min-h-screen w-full flex flex-col bg-[#0b0e14] text-slate-100 antialiased">
 
   <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-[#111622]/95 backdrop-blur px-3 py-2 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center space-x-2.5">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 flex-shrink-0">
-          <i class="fa-solid fa-microphone-lines text-sm"></i>
+  <header class="w-full border-b border-slate-800/80 bg-[#111622]/95 backdrop-blur px-3 py-2 sticky top-0 z-40">
+    <div class="max-w-7xl w-full mx-auto flex items-center justify-between gap-2">
+      <!-- App Icon & Title (Clickable to open Description & Instructions) -->
+      <button id="appBrandBtn" type="button" title="Ver descripción e instrucciones de uso" class="flex items-center space-x-2.5 text-left group focus:outline-none min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-[2px] shadow-md shadow-cyan-500/20 flex-shrink-0 group-hover:scale-105 transition-transform">
+          <div class="w-full h-full bg-[#0b0e14] rounded-[10px] flex items-center justify-center">
+            <!-- Inline SVG App Icon -->
+            <svg class="w-5 h-5" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="86" y="196" width="38" height="120" rx="19" fill="#22d3ee"/>
+              <rect x="160" y="138" width="38" height="236" rx="19" fill="#10b981"/>
+              <rect x="237" y="96" width="38" height="320" rx="19" fill="#34d399"/>
+              <rect x="314" y="148" width="38" height="216" rx="19" fill="#22d3ee"/>
+              <rect x="388" y="204" width="38" height="104" rx="19" fill="#06b6d4"/>
+            </svg>
+          </div>
         </div>
-        <div class="leading-tight">
+        <div class="leading-tight truncate">
           <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-1.5">
-            VocalPitch <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800/60 font-mono-code font-semibold">STUDIO</span>
+            Tunevoice
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800/60 font-mono-code font-semibold">PRO</span>
           </h1>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Monitor de entonación y afinador en tiempo real</p>
+          <p class="text-[11px] text-slate-400 truncate">Monitor de entonación y afinador vocal</p>
         </div>
-      </div>
+      </button>
 
-      <!-- Quick Action Controls (Icon-only with Hover & Long-Press Tooltip) -->
-      <div class="flex items-center gap-2 relative">
-        <button id="installAppBtn" title="Instalar aplicación" aria-label="Instalar aplicación" class="hidden items-center justify-center w-9 h-9 rounded-xl border border-cyan-700/70 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-300 transition active:scale-95">
+      <!-- Quick Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 relative flex-shrink-0">
+        <!-- Install PWA Button (Visible when installable) -->
+        <button id="installAppBtn" title="Instalar Tunevoice como App" aria-label="Instalar aplicación" class="hidden items-center gap-1.5 px-2.5 h-9 rounded-xl border border-cyan-600/80 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 text-xs font-semibold transition active:scale-95 shadow-sm shadow-cyan-500/10">
           <i class="fa-solid fa-download text-xs"></i>
+          <span class="hidden md:inline">Instalar</span>
         </button>
 
+        <!-- Help / Instructions Button -->
+        <button id="helpBtn" title="Información e instrucciones de uso" aria-label="Información e instrucciones" class="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95">
+          <i class="fa-solid fa-circle-question text-sm"></i>
+        </button>
+
+        <!-- Data & Backup Dropdown Menu -->
+        <div class="relative" id="dataMenuContainer">
+          <button id="dataMenuBtn" title="Copia de seguridad y ajustes" aria-label="Opciones de copia de seguridad" class="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 hover:text-white transition active:scale-95">
+            <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+          </button>
+          <div id="dataDropdown" class="hidden absolute right-0 top-full mt-2 w-56 rounded-xl bg-[#151c2c] border border-slate-700/90 shadow-2xl py-1.5 z-50 text-xs">
+            <div class="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Datos Locales</span>
+              <span id="offlineStatusPill" class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800/60">Offline Ready</span>
+            </div>
+            <button id="exportJsonBtn" class="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-800/90 flex items-center gap-2 transition">
+              <i class="fa-solid fa-file-export text-cyan-400 w-4"></i>
+              <span>Exportar ajustes (.json)</span>
+            </button>
+            <button id="importJsonBtn" class="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-800/90 flex items-center gap-2 transition">
+              <i class="fa-solid fa-file-import text-emerald-400 w-4"></i>
+              <span>Importar ajustes (.json)</span>
+            </button>
+            <div class="border-t border-slate-800 my-1"></div>
+            <button id="resetSettingsBtn" class="w-full px-3 py-2 text-left text-rose-400 hover:bg-slate-800/90 flex items-center gap-2 transition">
+              <i class="fa-solid fa-rotate-left w-4"></i>
+              <span>Restaurar valores por defecto</span>
+            </button>
+          </div>
+          <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+        </div>
+
+        <!-- Clear Canvas Button -->
         <button id="clearBtn" title="Limpiar trazo" aria-label="Limpiar trazo" class="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 hover:text-white transition active:scale-95">
           <i class="fa-solid fa-trash-can text-xs"></i>
         </button>
 
+        <!-- Toggle Microphone Button -->
         <div class="relative group">
           <button id="toggleMicBtn" aria-label="Activar Micrófono" class="w-10 h-9 flex items-center justify-center rounded-xl font-semibold text-sm transition-all duration-200 bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 hover:brightness-110 active:scale-95 shadow-md shadow-emerald-500/20">
             <i class="fa-solid fa-microphone text-sm" id="micIcon"></i>
@@ -89,7 +146,7 @@
   <main class="max-w-7xl w-full mx-auto p-2 sm:p-3 flex-1 flex flex-col gap-2.5">
 
     <!-- 1. Gráfico en Vivo (Protagonista justo debajo del título) -->
-    <section class="relative bg-[#0a0d14] border border-slate-800/90 rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[50vh] min-h-[300px] sm:min-h-[380px]">
+    <section class="relative w-full bg-[#0a0d14] border border-slate-800/90 rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[50vh] min-h-[300px] sm:min-h-[380px]">
       
       <!-- Canvas Bar Legend -->
       <div class="px-3 py-1.5 bg-slate-900/85 border-b border-slate-800 flex flex-wrap items-center justify-between text-[11px] gap-2">
@@ -147,7 +204,7 @@
     </section>
 
     <!-- 2. Afinador en Vivo (Compacto) -->
-    <section class="bg-gradient-to-b from-[#131926] to-[#0f1420] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
+    <section class="w-full bg-gradient-to-b from-[#131926] to-[#0f1420] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
       <div class="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
         <span class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" id="liveDot" style="display: none;"></span>
@@ -207,7 +264,7 @@
     </section>
 
     <!-- 3. Configuración de Tonalidad y Escala -->
-    <section class="bg-[#131926] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
+    <section class="w-full bg-[#131926] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
       <div class="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
         <span class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase flex items-center gap-1.5">
           <i class="fa-solid fa-music text-cyan-400"></i> Configuración de Tonalidad y Escala
@@ -267,7 +324,7 @@
     </section>
 
     <!-- 4. Rango Vocal y Parámetros -->
-    <section class="bg-[#131926] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
+    <section class="w-full bg-[#131926] border border-slate-800/90 rounded-2xl p-3 flex flex-col gap-2.5 shadow-lg">
       <div class="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
         <span class="text-[11px] font-semibold text-slate-400 tracking-wider uppercase flex items-center gap-1.5">
           <i class="fa-solid fa-sliders text-emerald-400"></i> Rango Vocal y Sensibilidad
@@ -311,12 +368,65 @@
 
   </main>
 
-  <!-- Custom Error Modal (Replaces alert) -->
+  <!-- Help & App Instructions Modal (Triggered by clicking Tunevoice Icon/Title or Help Button) -->
+  <div id="helpModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-[#151b28] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-[2px] flex-shrink-0">
+            <div class="w-full h-full bg-[#0b0e14] rounded-[10px] flex items-center justify-center">
+              <svg class="w-6 h-6" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="86" y="196" width="38" height="120" rx="19" fill="#22d3ee"/>
+                <rect x="160" y="138" width="38" height="236" rx="19" fill="#10b981"/>
+                <rect x="237" y="96" width="38" height="320" rx="19" fill="#34d399"/>
+                <rect x="314" y="148" width="38" height="216" rx="19" fill="#22d3ee"/>
+                <rect x="388" y="204" width="38" height="104" rx="19" fill="#06b6d4"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Tunevoice</h2>
+            <p class="text-xs text-cyan-400">Monitor de Entonación y Afinador Vocal</p>
+          </div>
+        </div>
+        <button id="closeHelpTopBtn" aria-label="Cerrar ventana" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>
+          <strong class="text-white">Tunevoice</strong> es una herramienta profesional de entrenamiento vocal y afinación en tiempo real diseñada para cantantes, locutores e instrumentistas. Analiza tu voz localmente mediante el algoritmo <span class="font-mono-code text-cyan-300">YIN</span> con precisión de cents y funciona <strong>100% sin conexión a internet</strong>.
+        </p>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check"></i> Instrucciones de Uso
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-300">
+            <li><strong class="text-white">Activa el micrófono:</strong> Pulsa el botón verde con el icono de micrófono en la esquina superior derecha y concede permiso de audio.</li>
+            <li><strong class="text-white">Elige tonalidad y escala:</strong> Selecciona la nota fundamental y la escala (Mayor, Menor, Pentatónica, Blues, etc.). Las filas iluminadas en el gráfico indican las notas válidas.</li>
+            <li><strong class="text-white">Canta o entona:</strong> Observa el trazo en tiempo real: <span class="text-emerald-400 font-semibold">verde</span> indica afinación exacta (&le;15¢), <span class="text-amber-400 font-semibold">ámbar</span> ligera desviación (15-30¢) y <span class="text-rose-400 font-semibold">rojo</span> fuera de tono o escala.</li>
+            <li><strong class="text-white">Ajusta tu tesitura:</strong> Filtra el rango vocal (Soprano, Alto, Tenor, Bajo o Completo) y calibra el umbral de ruido según el entorno.</li>
+            <li><strong class="text-white">Instala como App (PWA):</strong> Usa el botón <em>Instalar</em> o el menú de Chrome (&ldquo;Instalar aplicación&rdquo;) para usar Tunevoice a pantalla completa y sin conexión.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="flex justify-end mt-5">
+        <button id="closeHelpBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-xs sm:text-sm hover:brightness-110 transition">
+          Comenzar a usar Tunevoice
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Error / Notification Modal -->
   <div id="messageModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-[#151b28] border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-      <div class="flex items-center gap-3 text-rose-400 mb-3">
-        <div class="w-10 h-10 rounded-full bg-rose-500/20 flex items-center justify-center">
-          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+      <div class="flex items-center gap-3 text-rose-400 mb-3" id="modalHeaderRow">
+        <div class="w-10 h-10 rounded-full bg-rose-500/20 flex items-center justify-center" id="modalIconWrap">
+          <i class="fa-solid fa-triangle-exclamation text-lg" id="modalIcon"></i>
         </div>
         <h3 class="text-base font-bold text-white" id="modalTitle">Error de Micrófono</h3>
       </div>
@@ -332,18 +442,31 @@
   </div>
 
   <!-- Footer Info -->
-  <footer class="border-t border-slate-800/80 py-2 px-3 text-center text-[11px] text-slate-500 bg-[#0e121a]">
-    Vocal Pitch Monitor &bull; Procesamiento de audio local mediante algoritmo YIN &bull; 100% privado
+  <footer class="w-full border-t border-slate-800/80 py-2 px-3 text-center text-[11px] text-slate-500 bg-[#0e121a]">
+    Tunevoice &bull; Procesamiento de audio local mediante algoritmo YIN &bull; 100% Offline &amp; Privado
   </footer>
 
   <!-- Application Logic -->
   <script>
-    // Register Physical Service Worker for 100% Offline Support & Chrome Installability
+    // 1. Bulletproof Offline-First Service Worker & Persistent Storage Registration
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then((reg) => console.log('Service Worker registrado:', reg.scope))
-          .catch((err) => console.warn('Error registrando Service Worker:', err));
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          console.log('[Tunevoice] Service Worker registrado:', reg.scope);
+        } catch (err) {
+          console.warn('[Tunevoice] Error registrando Service Worker:', err);
+        }
+
+        // Request persistent storage to prevent Android/Chrome cache eviction
+        if (navigator.storage && navigator.storage.persist) {
+          try {
+            const granted = await navigator.storage.persist();
+            console.log('[Tunevoice] Almacenamiento persistente:', granted ? 'Concedido' : 'No concedido');
+          } catch (e) {
+            console.warn('[Tunevoice] Error solicitando persistencia:', e);
+          }
+        }
       });
     }
 
@@ -370,6 +493,17 @@
       bass: { minMidi: 40, maxMidi: 64, label: "E2 - E4" }
     };
 
+    const STORAGE_KEY = 'tunevoice_settings_v1';
+
+    // Default Configuration
+    const DEFAULT_SETTINGS = {
+      rootKey: 0,
+      currentScale: 'major',
+      vocalRange: 'all',
+      clarityThreshold: 0.88,
+      scrollSpeed: 2.5
+    };
+
     // Application State
     let audioCtx = null;
     let analyser = null;
@@ -378,21 +512,33 @@
     let animationFrameId = null;
 
     // Pitch Detection & Display Config
-    let rootKey = 0; // 0 = C
-    let currentScale = 'major';
-    let minMidi = 40; // E2
-    let maxMidi = 84; // C6
-    let clarityThreshold = 0.88;
-    let scrollSpeed = 2.5;
+    let rootKey = DEFAULT_SETTINGS.rootKey;
+    let currentScale = DEFAULT_SETTINGS.currentScale;
+    let currentRangeKey = DEFAULT_SETTINGS.vocalRange;
+    let minMidi = 40;
+    let maxMidi = 84;
+    let clarityThreshold = DEFAULT_SETTINGS.clarityThreshold;
+    let scrollSpeed = DEFAULT_SETTINGS.scrollSpeed;
 
-    // History buffer for scrolling graph
-    // Each item: { midi: float | null, cents: float, inScale: boolean, volume: float, x: float }
     let pitchHistory = [];
-
-    // Smoothing filter for stability
     let smoothedMidi = null;
 
     // DOM Elements
+    const appBrandBtn = document.getElementById('appBrandBtn');
+    const helpBtn = document.getElementById('helpBtn');
+    const helpModal = document.getElementById('helpModal');
+    const closeHelpBtn = document.getElementById('closeHelpBtn');
+    const closeHelpTopBtn = document.getElementById('closeHelpTopBtn');
+
+    const dataMenuContainer = document.getElementById('dataMenuContainer');
+    const dataMenuBtn = document.getElementById('dataMenuBtn');
+    const dataDropdown = document.getElementById('dataDropdown');
+    const offlineStatusPill = document.getElementById('offlineStatusPill');
+    const exportJsonBtn = document.getElementById('exportJsonBtn');
+    const importJsonBtn = document.getElementById('importJsonBtn');
+    const importJsonInput = document.getElementById('importJsonInput');
+    const resetSettingsBtn = document.getElementById('resetSettingsBtn');
+
     const toggleMicBtn = document.getElementById('toggleMicBtn');
     const micIcon = document.getElementById('micIcon');
     const micTooltip = document.getElementById('micTooltip');
@@ -426,9 +572,115 @@
     const pianoLabelsContainer = document.getElementById('pianoLabels');
 
     const messageModal = document.getElementById('messageModal');
+    const modalHeaderRow = document.getElementById('modalHeaderRow');
+    const modalIconWrap = document.getElementById('modalIconWrap');
+    const modalIcon = document.getElementById('modalIcon');
     const modalTitle = document.getElementById('modalTitle');
     const modalBody = document.getElementById('modalBody');
     const closeModalBtn = document.getElementById('closeModalBtn');
+
+    /* =========================================================================
+       LOCAL STORAGE PERSISTENCE & JSON BACKUP
+       ========================================================================= */
+    function saveSettings() {
+      const payload = {
+        app: 'Tunevoice',
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        settings: {
+          rootKey,
+          currentScale,
+          vocalRange: currentRangeKey,
+          clarityThreshold,
+          scrollSpeed
+        }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('[Tunevoice] No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    function applySettingsObject(s) {
+      if (!s) return;
+      if (typeof s.rootKey === 'number' && s.rootKey >= 0 && s.rootKey <= 11) {
+        rootKey = s.rootKey;
+        rootKeySelect.value = String(rootKey);
+      }
+      if (s.currentScale && SCALES[s.currentScale]) {
+        currentScale = s.currentScale;
+        scaleTypeSelect.value = currentScale;
+      }
+      if (s.vocalRange && VOCAL_RANGES[s.vocalRange]) {
+        currentRangeKey = s.vocalRange;
+        vocalRangePreset.value = currentRangeKey;
+        const preset = VOCAL_RANGES[currentRangeKey];
+        minMidi = preset.minMidi;
+        maxMidi = preset.maxMidi;
+        rangeLabel.textContent = preset.label;
+      }
+      if (typeof s.clarityThreshold === 'number' && s.clarityThreshold >= 0.70 && s.clarityThreshold <= 0.96) {
+        clarityThreshold = s.clarityThreshold;
+        claritySlider.value = clarityThreshold.toFixed(2);
+        clarityThresholdVal.textContent = clarityThreshold.toFixed(2);
+      }
+      if (typeof s.scrollSpeed === 'number') {
+        scrollSpeed = s.scrollSpeed;
+        scrollSpeedSelect.value = scrollSpeed.toFixed(1);
+        const opt = scrollSpeedSelect.options[scrollSpeedSelect.selectedIndex];
+        if (opt) speedLabel.textContent = opt.text;
+      }
+      renderScalePills();
+      buildPianoLabels();
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          applySettingsObject(parsed.settings || parsed);
+        }
+      } catch (e) {
+        console.warn('[Tunevoice] Error leyendo configuración local:', e);
+      }
+    }
+
+    function exportSettingsJSON() {
+      const data = {
+        app: 'Tunevoice',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: {
+          rootKey,
+          currentScale,
+          vocalRange: currentRangeKey,
+          clarityThreshold,
+          scrollSpeed
+        }
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tunevoice-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function updateNetworkPill() {
+      if (!offlineStatusPill) return;
+      if (navigator.onLine) {
+        offlineStatusPill.textContent = 'Offline Ready';
+        offlineStatusPill.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800/60';
+      } else {
+        offlineStatusPill.textContent = 'Modo Sin Red';
+        offlineStatusPill.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/60';
+      }
+    }
 
     /* =========================================================================
        YIN PITCH DETECTION ALGORITHM
@@ -437,7 +689,6 @@
       const bufferSize = buffer.length;
       const halfBufferSize = Math.floor(bufferSize / 2);
 
-      // Compute RMS volume first to avoid processing pure silence
       let rms = 0;
       for (let i = 0; i < bufferSize; i++) {
         rms += buffer[i] * buffer[i];
@@ -449,7 +700,6 @@
 
       const yinBuffer = new Float32Array(halfBufferSize);
 
-      // Step 1: Difference function
       for (let tau = 0; tau < halfBufferSize; tau++) {
         let sum = 0;
         for (let i = 0; i < halfBufferSize; i++) {
@@ -459,7 +709,6 @@
         yinBuffer[tau] = sum;
       }
 
-      // Step 2: Cumulative mean normalized difference function
       yinBuffer[0] = 1;
       let runningSum = 0;
       for (let tau = 1; tau < halfBufferSize; tau++) {
@@ -467,8 +716,6 @@
         yinBuffer[tau] *= tau / runningSum;
       }
 
-      // Step 3: Absolute threshold
-      // Limit tau search to human vocal range (~65 Hz to ~1200 Hz)
       const minTau = Math.floor(sampleRate / 1200);
       const maxTau = Math.min(halfBufferSize - 1, Math.floor(sampleRate / 65));
 
@@ -489,7 +736,6 @@
         return { frequency: null, clarity: 0, volume: rms };
       }
 
-      // Step 4: Parabolic interpolation for sub-sample precision
       let betterTau = tauEstimate;
       if (tauEstimate > 0 && tauEstimate < halfBufferSize - 1) {
         const s0 = yinBuffer[tauEstimate - 1];
@@ -578,11 +824,9 @@
         const inScale = scaleSet.has(noteIdx);
         const isRoot = (noteIdx === rootKey);
 
-        // Calculate vertical percentage from top (maxMidi at 0%, minMidi at 100%)
         const ratioFromTop = (maxMidi - midi) / totalSemitones;
         const topPercent = ratioFromTop * 100;
 
-        // Only display label if range is reasonable or if it's a natural/scale note
         if (totalSemitones > 32 && isBlackKey && !inScale) continue;
 
         const labelEl = document.createElement('div');
@@ -618,7 +862,7 @@
     async function startMicrophone() {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showErrorModal("Navegador Incompatible", "Tu navegador no soporta la captura de audio mediante micrófono (Web Audio API).");
+          showNotificationModal("Navegador Incompatible", "Tu navegador no soporta la captura de audio mediante micrófono (Web Audio API).", "error");
           return;
         }
 
@@ -644,9 +888,10 @@
         updateUIOnStateChange(true);
       } catch (err) {
         console.error("Microphone error:", err);
-        showErrorModal(
+        showNotificationModal(
           "Error de Micrófono",
-          "No se pudo acceder a tu micrófono. Asegúrate de otorgar los permisos necesarios en el navegador y de que ningún otro programa lo esté bloqueando."
+          "No se pudo acceder a tu micrófono. Asegúrate de otorgar los permisos necesarios en el navegador y de que ningún otro programa lo esté bloqueando.",
+          "error"
         );
       }
     }
@@ -705,9 +950,18 @@
       tunerPointer.className = "absolute top-1 bottom-1 w-2 rounded-full bg-slate-500 -translate-x-1/2 transition-all duration-75 shadow-md";
     }
 
-    function showErrorModal(title, message) {
+    function showNotificationModal(title, message, type = "error") {
       modalTitle.textContent = title;
       modalBody.textContent = message;
+      if (type === "info") {
+        modalHeaderRow.className = "flex items-center gap-3 text-emerald-400 mb-3";
+        modalIconWrap.className = "w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center";
+        modalIcon.className = "fa-solid fa-circle-check text-lg";
+      } else {
+        modalHeaderRow.className = "flex items-center gap-3 text-rose-400 mb-3";
+        modalIconWrap.className = "w-10 h-10 rounded-full bg-rose-500/20 flex items-center justify-center";
+        modalIcon.className = "fa-solid fa-triangle-exclamation text-lg";
+      }
       messageModal.classList.remove('hidden');
       messageModal.classList.add('flex');
     }
@@ -739,14 +993,12 @@
         const inScale = scaleSet.has(noteIdx);
         const isRoot = (noteIdx === rootKey);
 
-        // Subtle horizontal band for notes belonging to the selected scale
         if (inScale) {
           const bandHeight = (height - 36) / (maxMidi - minMidi);
           ctx.fillStyle = isRoot ? 'rgba(6, 182, 212, 0.09)' : 'rgba(16, 185, 129, 0.045)';
           ctx.fillRect(0, y - bandHeight / 2, width, bandHeight);
         }
 
-        // Horizontal guideline
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(width, y);
@@ -772,15 +1024,15 @@
     function getColorForPitch(cents, inScale) {
       const absCents = Math.abs(cents);
       if (!inScale) {
-        return { stroke: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)' }; // Rose/Red: Out of scale
+        return { stroke: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)' };
       }
       if (absCents <= 15) {
-        return { stroke: '#10b981', glow: 'rgba(16, 185, 129, 0.65)' }; // Emerald: Spot on
+        return { stroke: '#10b981', glow: 'rgba(16, 185, 129, 0.65)' };
       }
       if (absCents <= 30) {
-        return { stroke: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)' }; // Amber: Slightly off
+        return { stroke: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)' };
       }
-      return { stroke: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)' }; // Rose: Sharp/Flat
+      return { stroke: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)' };
     }
 
     function updateTunerDashboard(noteInfo, freq) {
@@ -792,14 +1044,12 @@
       const sign = noteInfo.cents > 0 ? '+' : '';
       centsNumber.textContent = `${sign}${noteInfo.cents}`;
 
-      // Update Scale Affinity Pill
       if (noteInfo.inScale) {
         scaleAffinity.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> <span class="text-emerald-300">Sí (${noteInfo.noteNameEs})</span>`;
       } else {
         scaleAffinity.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-400"></i> <span class="text-rose-300">Fuera de escala</span>`;
       }
 
-      // Color & Feedback Text
       let tunerColorClass = 'text-emerald-400';
       let pointerBgClass = 'bg-emerald-400 shadow-emerald-400/60';
       let feedbackText = 'Afinado';
@@ -827,7 +1077,6 @@
       tuningFeedback.textContent = feedbackText;
       tuningFeedback.className = `ml-auto text-[11px] font-semibold ${tunerColorClass} truncate`;
 
-      // Move Needle (-50 cents = 5%, 0 cents = 50%, +50 cents = 95%)
       const clampedCents = Math.max(-50, Math.min(50, noteInfo.cents));
       const percent = 50 + (clampedCents / 50) * 45;
       tunerPointer.style.left = `${percent}%`;
@@ -839,14 +1088,11 @@
       const width = rect.width;
       const height = rect.height;
 
-      // Clear background
       ctx.fillStyle = '#090c12';
       ctx.fillRect(0, 0, width, height);
 
-      // Draw Piano Roll & Scale Grid
       drawBackgroundGrid(width, height);
 
-      // Process Audio Frame if active
       let currentSample = { midi: null, cents: 0, inScale: false };
 
       if (isListening && analyser && audioCtx) {
@@ -855,14 +1101,12 @@
 
         const result = detectPitchYIN(buffer, audioCtx.sampleRate);
 
-        // Update volume bar visually
         const volPercent = Math.min(100, Math.round(result.volume * 380));
         volumeBar.style.width = `${volPercent}%`;
 
         if (result.frequency && result.clarity >= clarityThreshold) {
           const rawMidi = freqToMidiFloat(result.frequency);
 
-          // Smooth jitter slightly while preserving vibrato
           if (smoothedMidi === null || Math.abs(rawMidi - smoothedMidi) > 1.5) {
             smoothedMidi = rawMidi;
           } else {
@@ -884,21 +1128,17 @@
         }
       }
 
-      // Live playhead position near right side (matches LIVE needle line)
       const playheadOffset = window.innerWidth < 640 ? 40 : 48;
       const liveX = width - playheadOffset;
 
-      // Shift existing points to the left
       for (let i = 0; i < pitchHistory.length; i++) {
         pitchHistory[i].x -= scrollSpeed;
       }
 
-      // Remove off-screen history points
       while (pitchHistory.length > 0 && pitchHistory[0].x < -20) {
         pitchHistory.shift();
       }
 
-      // Push new point at playhead
       if (isListening) {
         pitchHistory.push({
           x: liveX,
@@ -908,7 +1148,6 @@
         });
       }
 
-      // Render Pitch Curve
       if (pitchHistory.length > 1) {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -917,7 +1156,6 @@
           const p0 = pitchHistory[i - 1];
           const p1 = pitchHistory[i];
 
-          // Break line if voice stopped or jumped more than an octave instantaneously
           if (p0.midi === null || p1.midi === null || Math.abs(p1.midi - p0.midi) > 9) {
             continue;
           }
@@ -938,7 +1176,6 @@
         ctx.shadowBlur = 0;
       }
 
-      // Draw glowing dot at current voice position on the LIVE line
       if (isListening && currentSample.midi !== null) {
         const currentY = midiToY(currentSample.midi, height);
         const colors = getColorForPitch(currentSample.cents, currentSample.inScale);
@@ -963,6 +1200,71 @@
     /* =========================================================================
        EVENT LISTENERS & CONTROLS
        ========================================================================= */
+    // Help & App Info Modal Triggers (clicking Brand Icon/Title or Help Button)
+    function openHelpModal() {
+      helpModal.classList.remove('hidden');
+      helpModal.classList.add('flex');
+    }
+    function closeHelpModal() {
+      helpModal.classList.add('hidden');
+      helpModal.classList.remove('flex');
+    }
+
+    appBrandBtn.addEventListener('click', openHelpModal);
+    helpBtn.addEventListener('click', openHelpModal);
+    closeHelpBtn.addEventListener('click', closeHelpModal);
+    closeHelpTopBtn.addEventListener('click', closeHelpModal);
+    helpModal.addEventListener('click', (e) => {
+      if (e.target === helpModal) closeHelpModal();
+    });
+
+    // Data & JSON Backup Dropdown
+    dataMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dataDropdown.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!dataMenuContainer.contains(e.target)) {
+        dataDropdown.classList.add('hidden');
+      }
+    });
+
+    exportJsonBtn.addEventListener('click', () => {
+      dataDropdown.classList.add('hidden');
+      exportSettingsJSON();
+    });
+
+    importJsonBtn.addEventListener('click', () => {
+      dataDropdown.classList.add('hidden');
+      importJsonInput.click();
+    });
+
+    importJsonInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          applySettingsObject(parsed.settings || parsed);
+          saveSettings();
+          showNotificationModal("Copia Importada", "Los ajustes de Tunevoice se han restaurado correctamente desde el archivo JSON.", "info");
+        } catch (err) {
+          showNotificationModal("Archivo Inválido", "No se pudo leer el archivo JSON seleccionado. Verifica que sea una copia válida de Tunevoice.", "error");
+        }
+      };
+      reader.readAsText(file);
+      importJsonInput.value = '';
+    });
+
+    resetSettingsBtn.addEventListener('click', () => {
+      dataDropdown.classList.add('hidden');
+      applySettingsObject(DEFAULT_SETTINGS);
+      saveSettings();
+      showNotificationModal("Ajustes Restaurados", "Se han restablecido todos los parámetros a sus valores iniciales.", "info");
+    });
+
     // Long-press tooltip support on touch devices for Microphone button
     let longPressTimer = null;
     let longPressTriggered = false;
@@ -1010,6 +1312,14 @@
       }
     });
 
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installAppBtn) {
+        installAppBtn.classList.add('hidden');
+        installAppBtn.classList.remove('flex');
+      }
+    });
+
     if (installAppBtn) {
       installAppBtn.addEventListener('click', async () => {
         if (!deferredInstallPrompt) return;
@@ -1031,39 +1341,48 @@
       rootKey = parseInt(e.target.value, 10);
       renderScalePills();
       buildPianoLabels();
+      saveSettings();
     });
 
     scaleTypeSelect.addEventListener('change', (e) => {
       currentScale = e.target.value;
       renderScalePills();
       buildPianoLabels();
+      saveSettings();
     });
 
     vocalRangePreset.addEventListener('change', (e) => {
       const preset = VOCAL_RANGES[e.target.value];
       if (preset) {
+        currentRangeKey = e.target.value;
         minMidi = preset.minMidi;
         maxMidi = preset.maxMidi;
         rangeLabel.textContent = preset.label;
         buildPianoLabels();
+        saveSettings();
       }
     });
 
     claritySlider.addEventListener('input', (e) => {
       clarityThreshold = parseFloat(e.target.value);
       clarityThresholdVal.textContent = clarityThreshold.toFixed(2);
+      saveSettings();
     });
 
     scrollSpeedSelect.addEventListener('change', (e) => {
       scrollSpeed = parseFloat(e.target.value);
       const selectedText = e.target.options[e.target.selectedIndex].text;
       speedLabel.textContent = selectedText;
+      saveSettings();
     });
 
     closeModalBtn.addEventListener('click', () => {
       messageModal.classList.add('hidden');
       messageModal.classList.remove('flex');
     });
+
+    window.addEventListener('online', updateNetworkPill);
+    window.addEventListener('offline', updateNetworkPill);
 
     window.addEventListener('resize', () => {
       resizeCanvas();
@@ -1072,6 +1391,8 @@
 
     // Initialize App on Window Load
     window.onload = function () {
+      loadSettings();
+      updateNetworkPill();
       renderScalePills();
       resizeCanvas();
       buildPianoLabels();

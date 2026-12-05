@@ -1,13 +1,14 @@
 {
-  "name": "Vocal Pitch Monitor & Tuner Pro",
-  "short_name": "VocalPitch",
-  "description": "Monitor de entonación vocal y afinador en tiempo real 100% offline",
+  "name": "Tunevoice - Monitor de Entonación y Afinador Vocal",
+  "short_name": "Tunevoice",
+  "description": "Monitor de entonación vocal en tiempo real, afinador de precisión y guía de escalas musicales 100% offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0b0e14",
   "theme_color": "#0b0e14",
+  "categories": ["music", "utilities", "education"],
   "icons": [
     {
       "src": "./icon-192.png",

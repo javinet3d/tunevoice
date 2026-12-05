@@ -1,12 +1,12 @@
-const CACHE_NAME = 'vocalpitch-studio-v1';
+const CACHE_NAME = 'tunevoice-pwa-v1.0.0';
 
-const LOCAL_ASSETS = [
+const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon.svg'
 ];
 
 const EXTERNAL_ASSETS = [
@@ -18,18 +18,22 @@ const EXTERNAL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(LOCAL_ASSETS);
-      // Pre-cache external CDNs (Tailwind, FontAwesome, Google Fonts) cleanly
-      for (const url of EXTERNAL_ASSETS) {
-        try {
-          const response = await fetch(url, { mode: 'cors' });
-          if (response && response.ok) {
-            await cache.put(url, response);
+      // Precache local core assets strictly
+      await cache.addAll(CORE_ASSETS);
+      // Precache external CDN assets safely (no-cors fallback so offline never blocks)
+      await Promise.allSettled(
+        EXTERNAL_ASSETS.map(async (url) => {
+          try {
+            const req = new Request(url, { mode: 'no-cors' });
+            const res = await fetch(req);
+            if (res) {
+              await cache.put(url, res);
+            }
+          } catch (e) {
+            console.warn('[Tunevoice SW] No se pudo precachear recurso externo:', url);
           }
-        } catch (err) {
-          // Ignore if offline during install; runtime caching will still capture subresources
-        }
-      }
+        })
+      );
     }).then(() => self.skipWaiting())
   );
 });
@@ -38,35 +42,70 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.map((key) => {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
+          }
+        })
       )
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const request = event.request;
 
+  // Only handle GET requests
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Exclude API / database / chrome-extension calls
+  if (
+    url.protocol.startsWith('chrome-extension') ||
+    url.pathname.includes('/api/') ||
+    url.hostname.includes('firebase') ||
+    url.hostname.includes('googleapis.com/identitytoolkit')
+  ) {
+    return;
+  }
+
+  // Navigation requests: Network/Cache with guaranteed index.html fallback
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      caches.match('./index.html', { ignoreSearch: true }).then((cachedResponse) => {
+        const fetchPromise = fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.ok) {
+              const copy = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            }
+            return networkResponse;
+          })
+          .catch(() => cachedResponse || caches.match('./index.html') || caches.match('./'));
+
+        return cachedResponse || fetchPromise;
+      })
+    );
+    return;
+  }
+
+  // Cache-First with Stale-While-Revalidate for all assets
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request)
+    caches.match(request, { ignoreSearch: true }).then((cachedResponse) => {
+      const networkFetch = fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+          if (networkResponse && (networkResponse.ok || networkResponse.type === 'opaque')) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
+              cache.put(request, responseClone);
             });
           }
           return networkResponse;
         })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-        });
+        .catch(() => cachedResponse);
+
+      return cachedResponse || networkFetch;
     })
   );
 });
