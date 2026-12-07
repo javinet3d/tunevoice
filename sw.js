@@ -1,36 +1,56 @@
-const CACHE_NAME = 'tunevoice-pwa-v1.0.0';
+// Sube la versión cada vez que cambies index.html o cualquier asset
+const CACHE_NAME = 'tunevoice-pwa-v1.0.1';
 
+// Imprescindibles: si falla alguno, el SW no se instala
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
+  './manifest.json'
+];
+
+// Opcionales: si falta alguno NO rompe la instalación
+const OPTIONAL_ASSETS = [
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-192.png',
+  './icon-maskable-512.png',
   './icon.svg'
 ];
 
+// CDN externos (idealmente aloja estos recursos en local, ver README)
 const EXTERNAL_ASSETS = [
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap'
 ];
 
+// Estos hosts SIEMPRE van a red: el SW no debe servir datos de nube desde caché
+const NETWORK_ONLY_HOSTS = [
+  'firestore.googleapis.com',
+  'identitytoolkit.googleapis.com',
+  'securetoken.googleapis.com',
+  'firebaseio.com',
+  'firebaseapp.com',
+  'firebase.googleapis.com'
+];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      // Precache local core assets strictly
+      // 1) Núcleo local: obligatorio
       await cache.addAll(CORE_ASSETS);
-      // Precache external CDN assets safely (no-cors fallback so offline never blocks)
+
+      // 2) Opcionales locales (iconos): tolerante a fallos
+      await Promise.allSettled(OPTIONAL_ASSETS.map((u) => cache.add(u)));
+
+      // 3) CDN externos: no-cors, tolerante a fallos
       await Promise.allSettled(
         EXTERNAL_ASSETS.map(async (url) => {
           try {
-            const req = new Request(url, { mode: 'no-cors' });
-            const res = await fetch(req);
-            if (res) {
-              await cache.put(url, res);
-            }
+            const res = await fetch(new Request(url, { mode: 'no-cors' }));
+            if (res) await cache.put(url, res);
           } catch (e) {
-            console.warn('[Tunevoice SW] No se pudo precachear recurso externo:', url);
+            console.warn('[Tunevoice SW] No se pudo precachear:', url);
           }
         })
       );
@@ -40,72 +60,65 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-
-  // Only handle GET requests
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
 
-  // Exclude API / database / chrome-extension calls
+  // Solo http(s); fuera extensiones y esquemas raros
+  if (!url.protocol.startsWith('http')) return;
+
+  // Nube / APIs: siempre red, nunca caché del SW
   if (
-    url.protocol.startsWith('chrome-extension') ||
     url.pathname.includes('/api/') ||
-    url.hostname.includes('firebase') ||
-    url.hostname.includes('googleapis.com/identitytoolkit')
+    NETWORK_ONLY_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith('.' + h))
   ) {
     return;
   }
 
-  // Navigation requests: Network/Cache with guaranteed index.html fallback
+  // Navegación: caché primero (arranque offline instantáneo) + actualización en segundo plano
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html', { ignoreSearch: true }).then((cachedResponse) => {
-        const fetchPromise = fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.ok) {
-              const copy = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+      caches.match('./index.html', { ignoreSearch: true }).then((cached) => {
+        const network = fetch(request)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
             }
-            return networkResponse;
+            return res;
           })
-          .catch(() => cachedResponse || caches.match('./index.html') || caches.match('./'));
+          .catch(() => cached || caches.match('./') || Response.error());
 
-        return cachedResponse || fetchPromise;
+        return cached || network;
       })
     );
     return;
   }
 
-  // Cache-First with Stale-While-Revalidate for all assets
+  // Resto de assets: caché primero + revalidación en segundo plano
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cachedResponse) => {
-      const networkFetch = fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && (networkResponse.ok || networkResponse.type === 'opaque')) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
+    caches.match(request, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(request)
+        .then((res) => {
+          if (res && (res.ok || res.type === 'opaque')) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
           }
-          return networkResponse;
+          return res;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cached || Response.error());
 
-      return cachedResponse || networkFetch;
+      return cached || network;
     })
   );
 });

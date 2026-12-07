@@ -1,0 +1,17 @@
+Tunevoice PWA - ficheros corregidos
+===================================
+Sirve la carpeta por HTTPS (o http://localhost). Un Service Worker no funciona con file://.
+
+Cambios principales
+- sw.js: instalación tolerante a iconos ausentes, exclusión real de hosts de nube
+  (siempre red), Response.error() como último recurso, cache v1.0.1.
+- manifest.json: id, iconos 'any' y 'maskable' separados.
+- index.html: arranque local primero; syncFromCloud() en segundo plano (solo actúa
+  si defines window.TunevoiceCloud con get()/set()); la nube solo sustituye lo local
+  si su updatedAt es más reciente; la píldora "Offline Ready" depende del SW.
+- Iconos generados: icon-192/512.png, icon-maskable-192/512.png, icon.svg.
+
+Pendiente para offline 100% fiable en frío
+Tailwind CDN, Font Awesome y Google Fonts siguen siendo CDN. Abre la app una vez con
+red y recarga; para no depender de ello, aloja esos recursos en ./vendor/ y añádelos
+a CORE_ASSETS en sw.js.

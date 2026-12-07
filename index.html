@@ -600,6 +600,8 @@
       } catch (e) {
         console.warn('[Tunevoice] No se pudo guardar en localStorage:', e);
       }
+      // Nube: siempre DESPUÉS de guardar en local, sin bloquear ni lanzar errores
+      pushCloudSettings(payload);
     }
 
     function applySettingsObject(s) {
@@ -647,6 +649,59 @@
       }
     }
 
+    /* =========================================================================
+       SINCRONIZACIÓN EN LA NUBE (OPCIONAL, LOCAL-FIRST)
+       Para activarla, define antes de este script un adaptador:
+         window.TunevoiceCloud = {
+           async get() { ...devuelve { updatedAt, settings } o null },
+           async set(payload) { ...guarda el payload }
+         };
+       Sin adaptador, estas funciones no hacen nada.
+       ========================================================================= */
+    function getLocalPayload() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pushCloudSettings(payload) {
+      const cloud = window.TunevoiceCloud;
+      if (!cloud || typeof cloud.set !== 'function' || !navigator.onLine) return;
+      Promise.resolve()
+        .then(() => cloud.set(payload))
+        .catch((e) => console.warn('[Tunevoice] No se pudo subir a la nube (queda en local):', e));
+    }
+
+    let cloudSyncRunning = false;
+    async function syncFromCloud() {
+      const cloud = window.TunevoiceCloud;
+      if (!cloud || typeof cloud.get !== 'function' || !navigator.onLine || cloudSyncRunning) return;
+      cloudSyncRunning = true;
+      try {
+        const remote = await Promise.race([
+          cloud.get(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+        ]);
+        const local = getLocalPayload();
+        const localTs = local && local.updatedAt ? Date.parse(local.updatedAt) : 0;
+        const remoteTs = remote && remote.updatedAt ? Date.parse(remote.updatedAt) : 0;
+
+        if (remote && remote.settings && remoteTs > localTs) {
+          // La nube solo gana si es estrictamente más reciente
+          applySettingsObject(remote.settings);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+        } else if (local && localTs > remoteTs) {
+          pushCloudSettings(local);
+        }
+      } catch (e) {
+        console.warn('[Tunevoice] Nube no disponible, se continúa con datos locales:', e);
+      } finally {
+        cloudSyncRunning = false;
+      }
+    }
+
     function exportSettingsJSON() {
       const data = {
         app: 'Tunevoice',
@@ -673,7 +728,11 @@
 
     function updateNetworkPill() {
       if (!offlineStatusPill) return;
-      if (navigator.onLine) {
+      const swReady = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+      if (navigator.onLine && !swReady) {
+        offlineStatusPill.textContent = 'Preparando offline…';
+        offlineStatusPill.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700/60';
+      } else if (navigator.onLine) {
         offlineStatusPill.textContent = 'Offline Ready';
         offlineStatusPill.className = 'text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800/60';
       } else {
@@ -1381,8 +1440,11 @@
       messageModal.classList.remove('flex');
     });
 
-    window.addEventListener('online', updateNetworkPill);
+    window.addEventListener('online', () => { updateNetworkPill(); syncFromCloud(); });
     window.addEventListener('offline', updateNetworkPill);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', updateNetworkPill);
+    }
 
     window.addEventListener('resize', () => {
       resizeCanvas();
@@ -1391,12 +1453,13 @@
 
     // Initialize App on Window Load
     window.onload = function () {
-      loadSettings();
+      loadSettings();          // 1) Local: síncrono, sin red
       updateNetworkPill();
       renderScalePills();
       resizeCanvas();
       buildPianoLabels();
       mainLoop();
+      syncFromCloud();         // 2) Nube: en segundo plano, nunca bloquea el arranque
     };
   </script>
 </body>
